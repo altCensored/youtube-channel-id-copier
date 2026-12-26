@@ -20,16 +20,13 @@ If no channel ID is found, it shows "Channel ID not found." and copies nothing.
 ## Update / reload
 After changing any file: open `chrome://extensions/` and click the **reload** arrow on the extension's card. Accept any new permission prompt.
 
-## First-time setup for the altcensored check
-altcensored.com uses a bot challenge. Open https://altcensored.com once in the same browser and let it finish. Otherwise the check reports `(bot challenge)`.
-
 ## Keyboard shortcut
 Default **Alt+Shift+Y**. Change it at `chrome://extensions/shortcuts`.
 
 ## How it works
 Supports `/@handle`, `/channel/UC…`, `/c/name`, `/user/name`. For `/channel/UC…` the ID comes from the URL. Otherwise the page re-fetches its own URL (same-origin) and reads, in order: `meta[itemprop=channelId]`, `link[rel=canonical]`, `channelMetadataRenderer.externalId`, `urlCanonical`. This avoids stale data after YouTube's in-app navigation. If the fetch fails, the live DOM / `ytInitialData` is used.
 
-The altcensored check opens `altcensored.com` in a brief background tab, fetches `/channel/<ID>` from inside it (so the challenge cookie is sent), then closes the tab. Expect about a second of delay.
+The altcensored check is one request to `https://altcensored.com/api/v1/availability/channel/<ID>` (no key): 200 means the channel exists, 404 that it does not.
 
 ## Permissions
 `activeTab`, `scripting`, `clipboardWrite`, and host access to `https://altcensored.com/*`. The only data sent anywhere is the channel ID in a request to altcensored.com. Nothing is collected or stored.
@@ -37,5 +34,5 @@ The altcensored check opens `altcensored.com` in a brief background tab, fetches
 ## Limitations
 - Video, watch, Shorts and home pages report "not found" on purpose (their IDs belong to the uploader).
 - The fallback path (if the page fetch is blocked) can be stale after in-app navigation.
-- "Missing" is detected by HTTP 404 or the text "Page not found"; a change to altcensored.com's error page could break this.
+- The altcensored.com API is rate limited per IP address; over the limit the check reports `(status 429)`.
 - Depends on YouTube's current markup.

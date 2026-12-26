@@ -38,31 +38,14 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
 }
 
-// "yes" | "no" | "unknown: <reason>". Runs the fetch inside a background
-// altcensored.com tab so the request is first-party (carries the bot-challenge cookie).
+// "yes" | "no" | "unknown: <reason>". The availability API needs no key and has no bot challenge.
 async function existsOnAltcensored(id) {
-  let tab, last = "no response";
-  const probe = async (id) => {
-    const r = await fetch("/channel/" + id, { credentials: "include" });
-    return { status: r.status, url: r.url, text: r.ok ? await r.text() : "" };
-  };
   try {
-    tab = await chrome.tabs.create({ url: "https://altcensored.com/", active: false });
-    for (let i = 0; i < 8; i++) {
-      await new Promise((r) => setTimeout(r, 1000));
-      let v;
-      try {
-        [{ result: v }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: probe, args: [id] });
-      } catch (e) { last = e.message; continue; }
-      if (!v) continue;
-      if (v.status === 404 || /Page not found/i.test(v.text)) return "no";
-      if (v.url.includes(".within.website")) { last = "bot challenge"; continue; }
-      if (v.status >= 200 && v.status < 300) return "yes";
-      last = "status " + v.status;
-    }
-  } catch (e) { last = e.message; }
-  finally { if (tab) chrome.tabs.remove(tab.id).catch(() => {}); }
-  return "unknown: " + last;
+    const { status } = await fetch("https://altcensored.com/api/v1/availability/channel/" + id);
+    if (status === 200) return "yes";
+    if (status === 404) return "no";
+    return "unknown: status " + status;
+  } catch (e) { return "unknown: " + e.message; }
 }
 
 (async () => {
